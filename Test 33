@@ -1,0 +1,412 @@
+-- REAPER HUB | COMPLETE EDITION
+local P=game:GetService("Players")
+local U=game:GetService("UserInputService")
+local T=game:GetService("TweenService")
+local L=P.LocalPlayer
+local G=L:WaitForChild("PlayerGui")
+
+if G:FindFirstChild("ReaperHub") then G.ReaperHub:Destroy() end
+
+local accent=Color3.fromRGB(255,65,115)
+local dark=Color3.fromRGB(17,15,24)
+local panel=Color3.fromRGB(25,22,34)
+local card=Color3.fromRGB(35,31,46)
+local white=Color3.fromRGB(245,242,250)
+local gray=Color3.fromRGB(155,150,170)
+
+local gui=Instance.new("ScreenGui",G)
+gui.Name="ReaperHub"
+gui.ResetOnSpawn=false
+
+local function make(class,parent,props)
+    local o=Instance.new(class)
+    for k,v in pairs(props or {}) do o[k]=v end
+    o.Parent=parent
+    return o
+end
+
+local function round(o,r)
+    make("UICorner",o,{CornerRadius=UDim.new(0,r or 10)})
+end
+
+local function outline(o,color)
+    make("UIStroke",o,{Color=color or accent,Thickness=1.2,Transparency=.25})
+end
+
+local function label(parent,text,size,pos,color)
+    return make("TextLabel",parent,{
+        BackgroundTransparency=1,Text=text,TextSize=size,
+        Position=pos,Size=UDim2.new(1,0,0,25),
+        Font=Enum.Font.GothamBold,TextColor3=color or white,
+        TextXAlignment=Enum.TextXAlignment.Left
+    })
+end
+
+local orb=make("TextButton",gui,{
+    Size=UDim2.fromOffset(54,54),
+    Position=UDim2.new(0,15,.45,0),
+    Text="R",TextSize=25,Font=Enum.Font.GothamBlack,
+    TextColor3=white,BackgroundColor3=dark
+})
+round(orb,50)
+outline(orb)
+
+local main=make("Frame",gui,{
+    Size=UDim2.fromOffset(560,350),
+    Position=UDim2.new(.5,-280,.5,-175),
+    BackgroundColor3=dark,Visible=false
+})
+round(main,15)
+outline(main)
+
+local header=make("Frame",main,{
+    Size=UDim2.new(1,0,0,48),
+    BackgroundColor3=panel
+})
+round(header,15)
+label(header,"REAPER HUB",18,UDim2.fromOffset(17,10),accent)
+
+local close=make("TextButton",header,{
+    Size=UDim2.fromOffset(32,30),
+    Position=UDim2.new(1,-42,0,8),
+    Text="×",TextSize=24,TextColor3=white,
+    BackgroundColor3=card
+})
+round(close,8)
+
+local sidebar=make("Frame",main,{
+    Position=UDim2.fromOffset(10,58),
+    Size=UDim2.fromOffset(145,280),
+    BackgroundColor3=panel
+})
+round(sidebar,10)
+
+local area=make("Frame",main,{
+    Position=UDim2.fromOffset(165,58),
+    Size=UDim2.fromOffset(385,280),
+    BackgroundColor3=panel
+})
+round(area,10)
+
+local pages={}
+local function page(name)
+    local f=make("ScrollingFrame",area,{
+        Size=UDim2.new(1,-16,1,-16),
+        Position=UDim2.fromOffset(8,8),
+        BackgroundTransparency=1,
+        BorderSizePixel=0,ScrollBarThickness=3,
+        ScrollBarImageColor3=accent,
+        CanvasSize=UDim2.new(0,0,0,500),
+        Visible=false
+    })
+    pages[name]=f
+    return f
+end
+
+for _,n in ipairs({"Home","Combat","Movement","Settings"}) do
+    page(n)
+end
+
+local function show(n)
+    for k,v in pairs(pages) do v.Visible=(k==n) end
+end
+
+local function button(parent,text,y,callback)
+    local b=make("TextButton",parent,{
+        Position=UDim2.fromOffset(8,y),
+        Size=UDim2.new(1,-16,0,38),
+        BackgroundColor3=card,Text=text,
+        TextColor3=white,TextSize=13,
+        Font=Enum.Font.GothamBold
+    })
+    round(b,8)
+    outline(b)
+    b.MouseButton1Click:Connect(callback)
+    return b
+end
+
+for i,n in ipairs({"Home","Combat","Movement","Settings"}) do
+    button(sidebar,n,10+(i-1)*48,function()
+        show(n)
+    end)
+end
+
+-- HOME
+local home=pages.Home
+label(home,"WELCOME TO REAPER HUB",19,UDim2.fromOffset(10,15),accent)
+label(home,"The best script in the world.",13,UDim2.fromOffset(10,52),gray)
+label(home,"Version 2.0 | REAPER",12,UDim2.fromOffset(10,90),white)
+
+-- COMBAT | HITBOX EXPANDER
+local combat=pages.Combat
+label(combat,"HITBOX EXPANDER",18,UDim2.fromOffset(10,8),accent)
+label(combat,"MAKE PLAYERS EASIER TO HIT",10,UDim2.fromOffset(10,35),gray)
+
+local HitboxActive=false
+local HitboxSize=10
+local HITBOX_MIN=5
+local HITBOX_MAX=500
+local Hitboxes={}
+local CharacterAddedConns={}
+
+local sizeText=label(combat,"HITBOX SIZE : 10",14,UDim2.fromOffset(10,120),white)
+
+local slider=make("TextButton",combat,{
+    Position=UDim2.fromOffset(10,155),
+    Size=UDim2.new(1,-20,0,18),
+    BackgroundColor3=card,Text=""
+})
+round(slider,8)
+
+local fill=make("Frame",slider,{
+    Size=UDim2.new(0,0,1,0),
+    BackgroundColor3=accent
+})
+round(fill,8)
+
+local function setSize(v)
+    HitboxSize=math.clamp(math.floor(v),HITBOX_MIN,HITBOX_MAX)
+    sizeText.Text="HITBOX SIZE : "..HitboxSize
+    fill.Size=UDim2.new((HitboxSize-HITBOX_MIN)/(HITBOX_MAX-HITBOX_MIN),0,1,0)
+end
+
+local function changeSlider(input)
+    local x=math.clamp((input.Position.X-slider.AbsolutePosition.X)/slider.AbsoluteSize.X,0,1)
+    setSize(HITBOX_MIN+x*(HITBOX_MAX-HITBOX_MIN))
+end
+
+slider.MouseButton1Down:Connect(function()
+    changeSlider({Position=U:GetMouseLocation()})
+end)
+
+U.InputChanged:Connect(function(input)
+    if input.UserInputType==Enum.UserInputType.MouseMovement and U:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+        changeSlider(input)
+    end
+end)
+
+setSize(10)
+
+local function removeHitbox(player)
+    local data=Hitboxes[player]
+    if not data then return end
+    local root=data.root
+    if root and root.Parent then
+        root.Size=data.size
+        root.Transparency=data.transparency
+        root.CanCollide=data.collide
+    end
+    Hitboxes[player]=nil
+end
+
+local function applyHitbox(player)
+    if player==L or not HitboxActive then return end
+    local char=player.Character
+    local root=char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+
+    if not Hitboxes[player] or Hitboxes[player].root~=root then
+        removeHitbox(player)
+        Hitboxes[player]={
+            root=root,size=root.Size,
+            transparency=root.Transparency,
+            collide=root.CanCollide
+        }
+    end
+
+    root.Size=Vector3.new(HitboxSize,HitboxSize,HitboxSize)
+    root.Transparency=.5
+    root.CanCollide=false
+end
+
+local function refreshHitboxes()
+    for _,player in ipairs(P:GetPlayers()) do
+        if HitboxActive then
+            applyHitbox(player)
+        else
+            removeHitbox(player)
+        end
+    end
+end
+
+-- ONLY THE TOGGLE CONNECTION IS MOVED HERE
+local toggle
+toggle=button(combat,"ENABLE HITBOX : OFF",65,function()
+    HitboxActive=not HitboxActive
+    toggle.Text="ENABLE HITBOX : "..(HitboxActive and "ON" or "OFF")
+    refreshHitboxes()
+end)
+
+P.PlayerAdded:Connect(function(player)
+    CharacterAddedConns[player]=player.CharacterAdded:Connect(function()
+        task.wait(1)
+        if HitboxActive then applyHitbox(player) end
+    end)
+end)
+
+P.PlayerRemoving:Connect(function(player)
+    removeHitbox(player)
+    if CharacterAddedConns[player] then
+        CharacterAddedConns[player]:Disconnect()
+        CharacterAddedConns[player]=nil
+    end
+end)
+
+task.spawn(function()
+    while gui.Parent do
+        if HitboxActive then refreshHitboxes() end
+        task.wait(.3)
+    end
+end)
+
+-- MOVEMENT
+local movement=pages.Movement
+label(movement,"MOVEMENT",18,UDim2.fromOffset(10,8),accent)
+
+local speedEnabled=false
+local speedValue=24
+local speedButton
+
+local function setSpeed()
+    local hum=L.Character and L.Character:FindFirstChildOfClass("Humanoid")
+    if hum then hum.WalkSpeed=speedEnabled and speedValue or 16 end
+end
+
+speedButton=button(movement,"SPEED : OFF",48,function()
+    speedEnabled=not speedEnabled
+    speedButton.Text="SPEED : "..(speedEnabled and "ON" or "OFF")
+    setSpeed()
+end)
+
+local speedLabel=label(movement,"SPEED : 24",13,UDim2.fromOffset(10,100),white)
+local speedSlider=make("TextButton",movement,{
+    Position=UDim2.fromOffset(10,132),
+    Size=UDim2.new(1,-20,0,18),
+    BackgroundColor3=card,Text=""
+})
+round(speedSlider,8)
+
+local speedFill=make("Frame",speedSlider,{
+    Size=UDim2.new(.25,0,1,0),BackgroundColor3=accent
+})
+round(speedFill,8)
+
+local function setSpeedValue(v)
+    speedValue=math.clamp(math.floor(v),16,100)
+    speedLabel.Text="SPEED : "..speedValue
+    speedFill.Size=UDim2.new((speedValue-16)/84,0,1,0)
+    setSpeed()
+end
+
+speedSlider.MouseButton1Down:Connect(function()
+    local x=math.clamp((U:GetMouseLocation().X-speedSlider.AbsolutePosition.X)/speedSlider.AbsoluteSize.X,0,1)
+    setSpeedValue(16+x*84)
+end)
+
+local infinite=false
+local jumpButton
+jumpButton=button(movement,"INFINITE JUMP : OFF",175,function()
+    infinite=not infinite
+    jumpButton.Text="INFINITE JUMP : "..(infinite and "ON" or "OFF")
+end)
+
+U.JumpRequest:Connect(function()
+    if infinite then
+        local hum=L.Character and L.Character:FindFirstChildOfClass("Humanoid")
+        if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+    end
+end)
+
+L.CharacterAdded:Connect(function()
+    task.wait(1)
+    setSpeed()
+end)
+
+-- SETTINGS | THEMES
+local settings=pages.Settings
+label(settings,"CHOOSE YOUR THEME",17,UDim2.fromOffset(10,8),accent)
+
+local themes={
+    {"Red",Color3.fromRGB(255,55,70)},
+    {"Pink",Color3.fromRGB(255,65,140)},
+    {"Purple",Color3.fromRGB(155,90,255)},
+    {"Blue",Color3.fromRGB(55,145,255)},
+    {"Cyan",Color3.fromRGB(40,220,220)},
+    {"Green",Color3.fromRGB(45,210,135)},
+    {"Gold",Color3.fromRGB(255,190,55)},
+    {"White",Color3.fromRGB(230,230,245)}
+}
+
+local themeObjects={}
+local function applyTheme(color)
+    accent=color
+    for _,o in ipairs(themeObjects) do
+        if o:IsA("UIStroke") then
+            T:Create(o,TweenInfo.new(.2),{Color=color}):Play()
+        elseif o:IsA("Frame") and o.Name=="AccentFill" then
+            T:Create(o,TweenInfo.new(.2),{BackgroundColor3=color}):Play()
+        elseif o:IsA("TextLabel") and o.Name=="AccentText" then
+            T:Create(o,TweenInfo.new(.2),{TextColor3=color}):Play()
+        end
+    end
+    for _,o in ipairs(gui:GetDescendants()) do
+        if o:IsA("UIStroke") then o.Color=color end
+        if o:IsA("TextButton") then
+            local s=o:FindFirstChildOfClass("UIStroke")
+            if s then s.Color=color end
+        end
+    end
+    fill.BackgroundColor3=color
+    speedFill.BackgroundColor3=color
+end
+
+for i,t in ipairs(themes) do
+    local name,color=t[1],t[2]
+    local b=make("TextButton",settings,{
+        Position=UDim2.fromOffset(10+((i-1)%2)*180,45+math.floor((i-1)/2)*48),
+        Size=UDim2.fromOffset(165,38),
+        BackgroundColor3=card,Text=name,
+        TextColor3=white,TextSize=13,
+        Font=Enum.Font.GothamBold
+    })
+    round(b,9)
+    local s=make("UIStroke",b,{Color=color,Thickness=1.5})
+    b.MouseButton1Click:Connect(function()
+        applyTheme(color)
+    end)
+end
+
+-- DRAGGING
+local function draggable(object,handle)
+    local dragging=false
+    local start,pos
+    handle.InputBegan:Connect(function(input)
+        if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+            dragging=true
+            start=input.Position
+            pos=object.Position
+            input.Changed:Connect(function()
+                if input.UserInputState==Enum.UserInputState.End then dragging=false end
+            end)
+        end
+    end)
+    U.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType==Enum.UserInputType.MouseMovement or input.UserInputType==Enum.UserInputType.Touch) then
+            local d=input.Position-start
+            object.Position=UDim2.new(pos.X.Scale,pos.X.Offset+d.X,pos.Y.Scale,pos.Y.Offset+d.Y)
+        end
+    end)
+end
+
+draggable(main,header)
+draggable(orb,orb)
+
+orb.MouseButton1Click:Connect(function()
+    main.Visible=not main.Visible
+end)
+
+close.MouseButton1Click:Connect(function()
+    main.Visible=false
+end)
+
+show("Home")
